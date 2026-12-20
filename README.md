@@ -17,7 +17,9 @@ chart, versioned independently (SemVer in its `Chart.yaml`).
 - **Secrets via External Secrets Operator.** `externalSecret.data` takes ExternalSecret
   `spec.data` entries verbatim (default store: the `aws-ssm` `ClusterSecretStore`); they sync
   into `<release>-env`, which the pod `envFrom`s. No secret values in git.
-- **Stateless only.** No PVC/HPA/PDB templates — the target is the single-node cluster.
+- **No PVC/HPA/PDB templates** — the target is the single-node cluster. A stateful
+  `dotnet-backend` mounts a claim owned elsewhere through `volumes`/`volumeMounts`, with
+  `strategy.type: Recreate` so two pods never hold it at once.
 - **Health endpoints.** `dotnet-backend` probes `/livez` (liveness) and `/readyz` (readiness)
   on the container port (default 8080); `react-frontend` probes `/`. Override
   `livenessProbe`/`readinessProbe` wholesale if an app differs.

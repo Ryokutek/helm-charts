@@ -1,5 +1,9 @@
 replicaCount: 1
 
+# Deployment update strategy, verbatim. `type: Recreate` for a single-writer app (e.g. one
+# that holds an RWO volume or must never run twice at once).
+strategy: {}
+
 image:
   repository: ""
   # Defaults to the chart appVersion.
@@ -59,6 +63,11 @@ readinessProbe:
     port: http
 
 resources: {}
+
+# Pod volumes and container mounts, verbatim. The chart creates no PVC: reference a claim
+# owned elsewhere (`persistentVolumeClaim.claimName`).
+volumes: []
+volumeMounts: []
 nodeSelector: {}
 tolerations: []
 affinity: {}
