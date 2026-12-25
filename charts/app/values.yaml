@@ -3,7 +3,8 @@
 
 # Container image with its tag.
 image: ""
-# The image is in a private registry; pull it with the cluster's registry credential.
+# The image is in a private registry other than Amazon ECR; pull it with the cluster's registry
+# credential. Images in ECR need nothing here.
 privateImage: false
 # Port the container listens on. Without it the app gets no Service, health checks, or address.
 port: null

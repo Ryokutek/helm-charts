@@ -1,7 +1,50 @@
 {{- $private := false }}
 {{- range include "app.workloads" . | fromYaml }}{{- if .privateImage }}{{ $private = true }}{{- end }}{{- end }}
+{{- $g := .Values.global }}
+{{- $name := printf "%s-image-pull" .Release.Name }}
+{{- $auths := `'{"auths":{"%s":{"username":"%s","password":"%s"}}}'` }}
+{{- with include "app.ecrRegistry" . }}
+# The pull role in AWS trusts any ServiceAccount named *-image-pull.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::{{ $g.aws.accountId }}:role/{{ $g.namePrefix }}-{{ $g.environment }}-image-pull
+automountServiceAccountToken: false
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: ECRAuthorizationToken
+metadata:
+  name: {{ $name }}
+spec:
+  region: {{ $g.aws.region }}
+  auth:
+    jwt:
+      serviceAccountRef:
+        name: {{ $name }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $.Release.Name }}-registry
+spec:
+  # A login lasts 12 hours, so one failed refresh still leaves time for the next.
+  refreshInterval: 4h
+  target:
+    name: {{ $.Release.Name }}-registry
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: {{ printf $auths . "{{ .username }}" "{{ .password }}" }}
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: ECRAuthorizationToken
+          name: {{ $name }}
+{{- else }}
 {{- if $private }}
-{{- $registry := .Values.global.registry }}
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -15,9 +58,10 @@ spec:
     template:
       type: kubernetes.io/dockerconfigjson
       data:
-        .dockerconfigjson: '{"auths":{ {{- $registry.server | quote -}} :{"username":{{ $registry.username | quote }},"password":"{{ `{{ .token }}` }}"}}}'
+        .dockerconfigjson: '{"auths":{ {{- $g.registry.server | quote -}} :{"username":{{ $g.registry.username | quote }},"password":"{{ `{{ .token }}` }}"}}}'
   data:
     - secretKey: token
       remoteRef:
-        key: {{ include "app.ssmKey" (dict "root" . "key" (required "global.registry.tokenKey is required for private images" $registry.tokenKey)) }}
+        key: {{ include "app.ssmKey" (dict "root" . "key" (required "global.registry.tokenKey is required for private images" $g.registry.tokenKey)) }}
+{{- end }}
 {{- end }}

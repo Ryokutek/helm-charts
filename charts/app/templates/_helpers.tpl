@@ -106,3 +106,12 @@ volumeMounts:
     mountPath: /var/run/secrets/aws
     readOnly: true
 {{- end -}}
+
+{{/* app.ecrRegistry — host of the ECR registry the app's images come from; empty when they come from elsewhere. */}}
+{{- define "app.ecrRegistry" -}}
+{{- $registry := "" -}}
+{{- range include "app.workloads" . | fromYaml -}}
+{{- $registry = regexFind "^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com" .image | default $registry -}}
+{{- end -}}
+{{- $registry -}}
+{{- end -}}
