@@ -5,6 +5,7 @@ chart, versioned independently (SemVer in its `Chart.yaml`).
 
 | Chart            | Purpose |
 |------------------|---------|
+| `app`            | Any application from one short file — workload, address, secrets, storage, database backups; every key is documented in its `values.yaml` |
 | `dotnet-backend` | A .NET backend service — Deployment, Service, ServiceAccount, HTTPRoute, optional ExternalSecret |
 | `react-frontend` | A React SPA served as a static build (e.g. nginx-unprivileged) — same resource set |
 

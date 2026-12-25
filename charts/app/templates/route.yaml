@@ -1,0 +1,42 @@
+{{- if .Values.address }}
+{{- $rules := list }}
+{{- if .Values.service }}
+{{- $rules = append $rules (dict "name" .Values.service.name "port" .Values.service.port) }}
+{{- end }}
+{{- range $name, $app := include "app.workloads" . | fromYaml }}
+{{- if $app.port }}{{ $rules = append $rules (dict "name" $name "port" $app.port "paths" $app.paths) }}{{- end }}
+{{- end }}
+{{- if not $rules }}{{ fail "address needs something to point at: set port, or service for an app with its own chart" }}{{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  parentRefs:
+    - name: {{ .Values.global.gateway }}
+      namespace: {{ .Values.global.gateway }}
+  hostnames:
+    - {{ .Values.address }}.{{ required "global.domain is required" .Values.global.domain }}
+  rules:
+    {{- range $rules }}
+    - matches:
+        {{- range .paths | default (list "/") }}
+        - path:
+            type: PathPrefix
+            value: {{ . }}
+        {{- end }}
+      {{- with $.Values.responseHeaders }}
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              {{- range $header, $value := . }}
+              - name: {{ $header }}
+                value: {{ $value | quote }}
+              {{- end }}
+      {{- end }}
+      backendRefs:
+        - name: {{ .name }}
+          port: {{ int .port }}
+    {{- end }}
+{{- end }}

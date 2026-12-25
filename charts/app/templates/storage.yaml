@@ -1,0 +1,30 @@
+{{- range $name, $volume := .Values.storage }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $name }}
+spec:
+  capacity:
+    storage: {{ $volume.size }} # nominal; hostPath does not enforce capacity
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: "" # static bind; do not invoke a provisioner
+  hostPath:
+    path: {{ $volume.path }}
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: {{ $name }}
+  resources:
+    requests:
+      storage: {{ $volume.size }}
+{{- end }}

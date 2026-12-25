@@ -1,0 +1,23 @@
+{{- $private := false }}
+{{- range include "app.workloads" . | fromYaml }}{{- if .privateImage }}{{ $private = true }}{{- end }}{{- end }}
+{{- if $private }}
+{{- $registry := .Values.global.registry }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .Release.Name }}-registry
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    {{- include "app.secretStore" . | nindent 4 }}
+  target:
+    name: {{ .Release.Name }}-registry
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: '{"auths":{ {{- $registry.server | quote -}} :{"username":{{ $registry.username | quote }},"password":"{{ `{{ .token }}` }}"}}}'
+  data:
+    - secretKey: token
+      remoteRef:
+        key: {{ include "app.ssmKey" (dict "root" . "key" (required "global.registry.tokenKey is required for private images" $registry.tokenKey)) }}
+{{- end }}

@@ -1,0 +1,185 @@
+{{- range $name, $app := include "app.workloads" . | fromYaml }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    app: {{ $name }}
+spec:
+  replicas: {{ if hasKey $app "replicas" }}{{ int $app.replicas }}{{ else }}1{{ end }}
+  strategy:
+    type: {{ $app.strategy | default "Recreate" }}
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+      {{- with $app.files }}
+      annotations:
+        checksum/files: {{ toYaml . | sha256sum }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ int ($app.terminationGracePeriodSeconds | default 30) }}
+      {{- if $app.privateImage }}
+      imagePullSecrets:
+        - name: {{ $.Release.Name }}-registry
+      {{- end }}
+      {{- if $app.runAs }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ int $app.runAs }}
+        runAsGroup: {{ int $app.runAs }}
+        {{- with $app.groups }}
+        supplementalGroups:
+          {{- range . }}
+          - {{ int . }}
+          {{- end }}
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ required (printf "%s: image is required" $name) $app.image }}
+          {{- if $app.runAs }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          {{- end }}
+          {{- if or $app.secrets $app.env }}
+          env:
+            # Secrets come first, so the plain values below can refer to them as $(NAME).
+            {{- range $key, $_ := $app.secrets }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}-env
+                  key: {{ $key }}
+            {{- end }}
+            {{- range $key, $value := $app.env }}
+            - name: {{ $key }}
+              value: {{ include "app.string" $value }}
+            {{- end }}
+          {{- end }}
+          {{- if $app.port }}
+          {{- $health := $app.health | default dict }}
+          ports:
+            - name: http
+              containerPort: {{ int $app.port }}
+          # Allows a slow first start (5 minutes) before the liveness check takes over.
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            {{- if $health.live }}
+            httpGet:
+              path: {{ $health.live }}
+              port: http
+            {{- else }}
+            tcpSocket:
+              port: http
+            {{- end }}
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            {{- if $health.ready }}
+            httpGet:
+              path: {{ $health.ready }}
+              port: http
+            {{- else }}
+            tcpSocket:
+              port: http
+            {{- end }}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          {{- end }}
+          {{- with $app.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if or $app.folders $app.files }}
+          volumeMounts:
+            {{- range $i, $path := keys ($app.folders | default dict) | sortAlpha }}
+            {{- $folder := get $app.folders $path }}
+            - name: folder-{{ $i }}
+              mountPath: {{ $path }}
+              {{- if and (kindIs "map" $folder) $folder.readOnly }}
+              readOnly: true
+              {{- end }}
+            {{- end }}
+            {{- range $i, $path := keys ($app.files | default dict) | sortAlpha }}
+            - name: files
+              mountPath: {{ $path }}
+              subPath: file-{{ $i }}
+              readOnly: true
+            {{- end }}
+          {{- end }}
+      {{- if or $app.folders $app.files }}
+      volumes:
+        {{- range $i, $path := keys ($app.folders | default dict) | sortAlpha }}
+        {{- $folder := get $app.folders $path }}
+        - name: folder-{{ $i }}
+          hostPath:
+            path: {{ kindIs "map" $folder | ternary (get (kindIs "map" $folder | ternary $folder dict) "path") $folder }}
+            type: Directory
+        {{- end }}
+        {{- if $app.files }}
+        - name: files
+          configMap:
+            name: {{ $name }}-files
+        {{- end }}
+      {{- end }}
+{{- if $app.port }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    app: {{ $name }}
+spec:
+  selector:
+    app: {{ $name }}
+  ports:
+    - name: http
+      port: {{ int $app.port }}
+      targetPort: http
+{{- end }}
+{{- with $app.files }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-files
+data:
+  {{- range $i, $path := keys . | sortAlpha }}
+  file-{{ $i }}: {{ get $app.files $path | toJson }}
+  {{- end }}
+{{- end }}
+{{- with $app.secrets }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $name }}-env
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    {{- include "app.secretStore" $ | nindent 4 }}
+  target:
+    name: {{ $name }}-env
+  data:
+    {{- range $key, $param := . }}
+    - secretKey: {{ $key }}
+      remoteRef:
+        key: {{ include "app.ssmKey" (dict "root" $ "key" $param) }}
+    {{- end }}
+{{- end }}
+{{- end }}
