@@ -1,11 +1,9 @@
 # Every key an app file can use. All are optional: set `image` to run a container, or leave it out
 # to add an address and storage to an app that has its own chart.
 
-# Container image with its tag.
+# Container image with its tag. Images in Amazon ECR are pulled with a login of their own; any other
+# image must be public.
 image: ""
-# The image is in a private registry other than Amazon ECR; pull it with the cluster's registry
-# credential. Images in ECR need nothing here.
-privateImage: false
 # Port the container listens on. Without it the app gets no Service, health checks, or address.
 port: null
 # 0 stops the app.
@@ -67,10 +65,6 @@ global:
     region: ""
   secretStore: aws-ssm
   gateway: traefik-reverse-proxy
-  registry:
-    server: ghcr.io
-    username: ""
-    tokenKey: ""
   postgres:
     host: ""
     port: 5432

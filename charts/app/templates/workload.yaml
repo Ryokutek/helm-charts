@@ -24,7 +24,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ int ($app.terminationGracePeriodSeconds | default 30) }}
-      {{- if or $app.privateImage (include "app.ecrRegistry" $) }}
+      {{- if include "app.ecrRegistry" $ }}
       imagePullSecrets:
         - name: {{ $.Release.Name }}-registry
       {{- end }}

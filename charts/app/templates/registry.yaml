@@ -1,5 +1,3 @@
-{{- $private := false }}
-{{- range include "app.workloads" . | fromYaml }}{{- if .privateImage }}{{ $private = true }}{{- end }}{{- end }}
 {{- $g := .Values.global }}
 {{- $name := printf "%s-image-pull" .Release.Name }}
 {{- $auths := `'{"auths":{"%s":{"username":"%s","password":"%s"}}}'` }}
@@ -43,25 +41,4 @@ spec:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: ECRAuthorizationToken
           name: {{ $name }}
-{{- else }}
-{{- if $private }}
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: {{ .Release.Name }}-registry
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    {{- include "app.secretStore" . | nindent 4 }}
-  target:
-    name: {{ .Release.Name }}-registry
-    template:
-      type: kubernetes.io/dockerconfigjson
-      data:
-        .dockerconfigjson: '{"auths":{ {{- $g.registry.server | quote -}} :{"username":{{ $g.registry.username | quote }},"password":"{{ `{{ .token }}` }}"}}}'
-  data:
-    - secretKey: token
-      remoteRef:
-        key: {{ include "app.ssmKey" (dict "root" . "key" (required "global.registry.tokenKey is required for private images" $g.registry.tokenKey)) }}
-{{- end }}
 {{- end }}

@@ -2,4 +2,4 @@ apiVersion: v2
 name: app
 description: One application from one short file — workload, address, secrets, storage, and database backups
 type: application
-version: 0.2.0
+version: 0.3.0
