@@ -1,0 +1,20 @@
+{{- if .Values.image }}
+{{ include "common.deployment" . }}
+---
+{{ include "common.service" . }}
+---
+{{ include "common.secrets" . }}
+{{- with .Values.files }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $.Release.Name }}-files
+data:
+  {{- range $i, $path := keys . | sortAlpha }}
+  file-{{ $i }}: {{ get $.Values.files $path | toJson }}
+  {{- end }}
+{{- end }}
+{{- end }}
+---
+{{ include "common.route" . }}

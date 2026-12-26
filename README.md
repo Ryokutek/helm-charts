@@ -3,26 +3,25 @@
 Helm charts for Ryokutek applications. Every chart lives under `charts/`, one directory per
 chart, versioned independently (SemVer in its `Chart.yaml`).
 
-| Chart            | Purpose |
-|------------------|---------|
-| `app`            | Any application from one short file — workload, address, secrets, storage, database backups; every key is documented in its `values.yaml` |
-| `dotnet-backend` | A .NET backend service — Deployment, Service, ServiceAccount, HTTPRoute, optional ExternalSecret |
-| `react-frontend` | A React SPA served as a static build (e.g. nginx-unprivileged) — same resource set |
+| Chart            | For |
+|------------------|-----|
+| `dotnet-backend` | Our .NET services: APIs, workers, bots |
+| `react-frontend` | Our React apps, served as static files |
+| `app`            | Everything else: a ready-made image, or the address and storage of an app with its own chart |
+| `common`         | The templates the three share; not installable |
 
 ## Conventions
 
-- **Gateway API only.** Exposure is an `HTTPRoute` attached to the shared Gateway
-  (`traefik-reverse-proxy/traefik-reverse-proxy` by default, overridable via `route.gateway.*`);
-  there is no Ingress template. The release namespace must carry the
-  `traefik-reverse-proxy/allow-routes: "true"` label or the route will not attach.
-- **Secrets via External Secrets Operator.** `externalSecret.data` takes ExternalSecret
-  `spec.data` entries verbatim (default store: the `aws-ssm` `ClusterSecretStore`); they sync
-  into `<release>-env`, which the pod `envFrom`s. No secret values in git.
-- **Stateless only.** No PVC/HPA/PDB templates — the target is the single-node cluster.
-- **Health endpoints.** `dotnet-backend` probes `/livez` (liveness) and `/readyz` (readiness)
-  on the container port (default 8080); `react-frontend` probes `/`. Override
-  `livenessProbe`/`readinessProbe` wholesale if an app differs.
-- `image.repository` and `route.hostname` are required (template-time `required` guards).
+- **One vocabulary.** The charts use the same setting names, and each offers only the settings its kind of
+  app needs. The chart's `values.yaml` documents them, and its schema rejects anything else, so a misspelled
+  setting fails with its name.
+- **Templates live in `common`.** A chart is a list of what it includes, its defaults, and its schema.
+- **Gateway API only.** `address` becomes an `HTTPRoute` on the shared Gateway; there is no Ingress. Apps can
+  share an address by naming their `paths`. The namespace must carry the
+  `traefik-reverse-proxy/allow-routes: "true"` label.
+- **Secrets come from SSM** through External Secrets Operator. No secret values in git.
+- **Images in Amazon ECR need no credential.** `dotnet-backend` and `react-frontend` log in by themselves; `app`
+  runs public images only.
 
 ## Consumption — git source, per-chart tags
 
@@ -36,6 +35,9 @@ no registry, no ArgoCD credential.
 ## Development
 
 ```sh
-helm lint charts/dotnet-backend --set image.repository=example --set route.hostname=example.com
-helm template x charts/dotnet-backend --set image.repository=example --set route.hostname=example.com
+helm dependency build charts/dotnet-backend
+helm lint charts/dotnet-backend --set image=example:1
+helm template x charts/dotnet-backend --set image=example:1
 ```
+
+A change to `common` reaches a chart with that chart's next version and tag.

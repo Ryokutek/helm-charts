@@ -1,64 +1,47 @@
-replicaCount: 1
+# Settings of a .NET service. Only `image` is required.
 
-image:
-  repository: ""
-  # Defaults to the chart appVersion.
-  tag: ""
-  pullPolicy: IfNotPresent
+# Container image with its tag. Images in Amazon ECR are pulled with a login of their own.
+image: ""
+# Port the service listens on.
+port: 8080
+# 0 stops the service.
+replicas: 1
+# RollingUpdate replaces it without downtime. Recreate stops the old copy first, for a service that
+# must never run twice at once.
+strategy: RollingUpdate
+terminationGracePeriodSeconds: 30
 
-imagePullSecrets: []
-nameOverride: ""
-fullnameOverride: ""
+# Public address: `shop` serves https://shop.<domain>. Leave out to keep the service internal.
+address: ""
+# URL prefixes this app serves, when several apps share one address; the most specific one wins.
+paths: [/]
 
-serviceAccount:
-  create: true
-  annotations: {}
-  name: ""
+# HTTP health paths. An empty one checks only that the port answers.
+health:
+  live: /livez
+  ready: /readyz
 
-podAnnotations: {}
-podLabels: {}
-podSecurityContext: {}
-securityContext: {}
+# Environment variables. A value can use a secret as $(SECRET_NAME).
+env: {}
+# Environment variables read from SSM: NAME: parameter. A plain name is looked up under this app's
+# own folder; `other-app/parameter` reads another app's.
+secrets: {}
 
-containerPort: 8080
-
-service:
-  type: ClusterIP
-  port: 80
-
-# Gateway API exposure — HTTPRoute only, no Ingress. The release namespace must
-# carry the `traefik-reverse-proxy/allow-routes: "true"` label for the route to
-# attach to the shared Gateway.
-route:
-  enabled: true
-  hostname: ""
-  gateway:
-    name: traefik-reverse-proxy
-    namespace: traefik-reverse-proxy
-
-# Environment from AWS SSM via External Secrets Operator: `data` entries are
-# ExternalSecret spec.data items, synced into a Secret the pod envFroms.
-externalSecret:
-  enabled: false
-  refreshInterval: 1h
-  storeRef:
-    name: aws-ssm
-    kind: ClusterSecretStore
-  data: []
-
-env: []
-envFrom: []
-
-livenessProbe:
-  httpGet:
-    path: /livez
-    port: http
-readinessProbe:
-  httpGet:
-    path: /readyz
-    port: http
-
+# Folders on the server mounted into the container: container path: server path, or
+# {path, readOnly}. The server folder must already exist.
+folders: {}
+# User id to run as; also locks the container down.
+runAs: null
+# Extra group ids.
+groups: []
+# Kubernetes resource requests and limits, verbatim.
 resources: {}
-nodeSelector: {}
-tolerations: []
-affinity: {}
+
+# Cluster settings, passed in by the platform.
+global:
+  domain: ""
+  environment: ""
+  namePrefix: ""
+  aws:
+    accountId: ""
+    region: ""

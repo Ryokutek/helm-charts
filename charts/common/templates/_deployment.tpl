@@ -1,5 +1,7 @@
-{{- range $name, $app := include "app.workloads" . | fromYaml }}
----
+{{/* common.deployment — the app's container. A chart offers only the settings its values.yaml lists. */}}
+{{- define "common.deployment" -}}
+{{- $app := .Values -}}
+{{- $name := .Release.Name -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -24,9 +26,9 @@ spec:
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ int ($app.terminationGracePeriodSeconds | default 30) }}
-      {{- if include "app.ecrRegistry" $ }}
+      {{- if include "common.ecrRegistry" . }}
       imagePullSecrets:
-        - name: {{ $.Release.Name }}-registry
+        - name: {{ $name }}-registry
       {{- end }}
       {{- if $app.runAs }}
       securityContext:
@@ -44,7 +46,7 @@ spec:
       {{- end }}
       containers:
         - name: {{ $name }}
-          image: {{ required (printf "%s: image is required" $name) $app.image }}
+          image: {{ required "image is required" $app.image }}
           {{- if $app.runAs }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -63,14 +65,13 @@ spec:
             {{- end }}
             {{- range $key, $value := $app.env }}
             - name: {{ $key }}
-              value: {{ include "app.string" $value }}
+              value: {{ include "common.string" $value }}
             {{- end }}
           {{- end }}
-          {{- if $app.port }}
           {{- $health := $app.health | default dict }}
           ports:
             - name: http
-              containerPort: {{ int $app.port }}
+              containerPort: {{ int (required "port is required" $app.port) }}
           # Allows a slow first start (5 minutes) before the liveness check takes over.
           startupProbe:
             tcpSocket:
@@ -99,7 +100,6 @@ spec:
             {{- end }}
             periodSeconds: 10
             timeoutSeconds: 5
-          {{- end }}
           {{- with $app.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
@@ -127,7 +127,7 @@ spec:
         {{- $folder := get $app.folders $path }}
         - name: folder-{{ $i }}
           hostPath:
-            path: {{ kindIs "map" $folder | ternary (get (kindIs "map" $folder | ternary $folder dict) "path") $folder }}
+            path: {{ if kindIs "map" $folder }}{{ $folder.path }}{{ else }}{{ $folder }}{{ end }}
             type: Directory
         {{- end }}
         {{- if $app.files }}
@@ -136,50 +136,21 @@ spec:
             name: {{ $name }}-files
         {{- end }}
       {{- end }}
-{{- if $app.port }}
----
+{{- end -}}
+
+{{/* common.service — the app's address inside the cluster. */}}
+{{- define "common.service" -}}
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ $name }}
+  name: {{ .Release.Name }}
   labels:
-    app: {{ $name }}
+    app: {{ .Release.Name }}
 spec:
   selector:
-    app: {{ $name }}
+    app: {{ .Release.Name }}
   ports:
     - name: http
-      port: {{ int $app.port }}
+      port: {{ int .Values.port }}
       targetPort: http
-{{- end }}
-{{- with $app.files }}
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ $name }}-files
-data:
-  {{- range $i, $path := keys . | sortAlpha }}
-  file-{{ $i }}: {{ get $app.files $path | toJson }}
-  {{- end }}
-{{- end }}
-{{- with $app.secrets }}
----
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: {{ $name }}-env
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    {{- include "app.secretStore" $ | nindent 4 }}
-  target:
-    name: {{ $name }}-env
-  data:
-    {{- range $key, $param := . }}
-    - secretKey: {{ $key }}
-      remoteRef:
-        key: {{ include "app.ssmKey" (dict "root" $ "key" $param) }}
-    {{- end }}
-{{- end }}
-{{- end }}
+{{- end -}}

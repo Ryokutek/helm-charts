@@ -1,0 +1,7 @@
+{{ include "common.deployment" . }}
+---
+{{ include "common.service" . }}
+---
+{{ include "common.registry" . }}
+---
+{{ include "common.route" . }}

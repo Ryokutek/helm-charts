@@ -1,5 +1,9 @@
 apiVersion: v2
 name: app
-description: One application from one short file — workload, address, secrets, storage, and database backups
+description: "Any other app: a ready-made image, or the address and storage of an app with its own chart"
 type: application
-version: 0.3.0
+version: 0.4.0
+dependencies:
+  - name: common
+    version: 0.1.0
+    repository: file://../common

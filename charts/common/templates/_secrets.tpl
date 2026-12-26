@@ -1,7 +1,32 @@
-{{- $g := .Values.global }}
-{{- $name := printf "%s-image-pull" .Release.Name }}
-{{- $auths := `'{"auths":{"%s":{"username":"%s","password":"%s"}}}'` }}
-{{- with include "app.ecrRegistry" . }}
+{{/* common.secrets — the app's environment secrets, read from SSM. */}}
+{{- define "common.secrets" -}}
+{{- with .Values.secrets -}}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $.Release.Name }}-env
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: {{ $.Values.global.secretStore | default "aws-ssm" }}
+    kind: ClusterSecretStore
+  target:
+    name: {{ $.Release.Name }}-env
+  data:
+    {{- range $key, $param := . }}
+    - secretKey: {{ $key }}
+      remoteRef:
+        key: {{ include "common.ssmKey" (dict "root" $ "key" $param) }}
+    {{- end }}
+{{- end -}}
+{{- end -}}
+
+{{/* common.registry — a login for an image in Amazon ECR that renews itself; nothing for other images. */}}
+{{- define "common.registry" -}}
+{{- $g := .Values.global -}}
+{{- $name := printf "%s-image-pull" .Release.Name -}}
+{{- $auths := `'{"auths":{"%s":{"username":"%s","password":"%s"}}}'` -}}
+{{- with include "common.ecrRegistry" . -}}
 # The pull role in AWS trusts any ServiceAccount named *-image-pull.
 apiVersion: v1
 kind: ServiceAccount
@@ -41,4 +66,5 @@ spec:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: ECRAuthorizationToken
           name: {{ $name }}
-{{- end }}
+{{- end -}}
+{{- end -}}

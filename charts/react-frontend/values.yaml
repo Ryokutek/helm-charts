@@ -1,65 +1,29 @@
-replicaCount: 1
+# Settings of a React app served as static files. Only `image` is required.
 
-image:
-  repository: ""
-  # Defaults to the chart appVersion.
-  tag: ""
-  pullPolicy: IfNotPresent
+# Container image with its tag. Images in Amazon ECR are pulled with a login of their own.
+image: ""
+# Port the web server in the image listens on.
+port: 8080
 
-imagePullSecrets: []
-nameOverride: ""
-fullnameOverride: ""
+# Public address: `shop` serves https://shop.<domain>.
+address: ""
+# URL prefixes this app serves, when several apps share one address; the most specific one wins.
+paths: [/]
 
-serviceAccount:
-  create: true
-  annotations: {}
-  name: ""
-
-podAnnotations: {}
-podLabels: {}
-podSecurityContext: {}
-securityContext: {}
-
-# The static-server container (e.g. nginx-unprivileged) must listen here.
-containerPort: 8080
-
-service:
-  type: ClusterIP
-  port: 80
-
-# Gateway API exposure — HTTPRoute only, no Ingress. The release namespace must
-# carry the `traefik-reverse-proxy/allow-routes: "true"` label for the route to
-# attach to the shared Gateway.
-route:
-  enabled: true
-  hostname: ""
-  gateway:
-    name: traefik-reverse-proxy
-    namespace: traefik-reverse-proxy
-
-# Environment from AWS SSM via External Secrets Operator: `data` entries are
-# ExternalSecret spec.data items, synced into a Secret the pod envFroms.
-externalSecret:
-  enabled: false
-  refreshInterval: 1h
-  storeRef:
-    name: aws-ssm
-    kind: ClusterSecretStore
-  data: []
-
-env: []
-envFrom: []
-
-livenessProbe:
-  httpGet:
-    path: /
-    port: http
-readinessProbe:
-  httpGet:
-    path: /
-    port: http
-
+# HTTP health paths. An empty one checks only that the port answers.
+health:
+  live: /
+  ready: /
+# RollingUpdate replaces the app without downtime.
+strategy: RollingUpdate
+# Kubernetes resource requests and limits, verbatim.
 resources: {}
-nodeSelector: {}
-tolerations: []
-affinity: {}
+
+# Cluster settings, passed in by the platform.
+global:
+  domain: ""
+  environment: ""
+  namePrefix: ""
+  aws:
+    accountId: ""
+    region: ""

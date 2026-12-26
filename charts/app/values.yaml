@@ -1,26 +1,17 @@
-# Every key an app file can use. All are optional: set `image` to run a container, or leave it out
-# to add an address and storage to an app that has its own chart.
+# Settings of any app that is not our own .NET service or React app: a ready-made image, or, without
+# `image`, the address and storage of an app that has its own chart.
 
-# Container image with its tag. Images in Amazon ECR are pulled with a login of their own; any other
-# image must be public.
+# Public container image with its tag.
 image: ""
-# Port the container listens on. Without it the app gets no Service, health checks, or address.
+# Port the container listens on.
 port: null
-# 0 stops the app.
-replicas: 1
-# Recreate stops the old copy before starting the new one, so two never run at once.
-# RollingUpdate swaps them without downtime, for apps that can overlap.
-strategy: Recreate
 
 # Public address: `sonarr` serves https://sonarr.<domain>.
 address: ""
 # Response headers added on the public address.
 responseHeaders: {}
-# Only with a third-party chart: the Service (name, port) the address points at.
+# Only for an app with its own chart: the Service (name, port) the address points at.
 service: {}
-
-# HTTP health paths (live, ready). Without them the port itself is checked.
-health: {}
 
 # Environment variables. A value can use a secret as $(SECRET_NAME).
 env: {}
@@ -33,43 +24,14 @@ secrets: {}
 folders: {}
 # Text files created inside the container: path: content.
 files: {}
-
 # User id to run as; also locks the container down. Leave out for images that must start as root.
 runAs: null
-# Extra group ids.
-groups: []
-terminationGracePeriodSeconds: 30
-# Kubernetes resource requests and limits, verbatim.
-resources: {}
 
-# Several containers behind one address. Each entry takes the container keys above, plus `paths`:
-# the URL prefixes it serves. The entry without `paths` gets everything else.
-components: {}
-
-# Volumes for a third-party chart to mount: claim name: {path, size}. The folder and its data
+# Volumes for an app with its own chart to mount: claim name: {path, size}. The folder and its data
 # survive the app being deleted.
 storage: {}
-
-# Nightly dump of the app's PostgreSQL database: {schedule, restoreKey}. The database and its user are
-# named after the app, and `secrets` must define POSTGRES_PASSWORD. restoreKey, together with
-# replicas: 0, restores that dump once.
-backup: {}
 
 # Cluster settings, passed in by the platform.
 global:
   domain: ""
   environment: ""
-  namePrefix: ""
-  aws:
-    accountId: ""
-    region: ""
-  secretStore: aws-ssm
-  gateway: traefik-reverse-proxy
-  postgres:
-    host: ""
-    port: 5432
-    image: ""
-  backup:
-    timeZone: ""
-    serviceAccount: ""
-    uploadImage: ""
